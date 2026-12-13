@@ -148,7 +148,7 @@ class DataBootstrapServiceTest {
                 runningLock(), downloader, mock(NplBoundaryLoader.class), loader,
                 boundaryRepository, exposureRepository, seoBuilder, stateBuilder, mock(SeoPageRepository.class),
                 mock(StatePageRepository.class), sitemapService,
-                mock(PlatformTransactionManager.class));
+                mock(FiveYearReviewRefresh.class), mock(PlatformTransactionManager.class));
 
         // No boundaries are live (the mock reports none), so the rejected feed aborts startup.
         assertThatThrownBy(() -> service.refresh(true)).isInstanceOf(IllegalStateException.class)
@@ -169,7 +169,7 @@ class DataBootstrapServiceTest {
                 mock(SourceDownloader.class), mock(NplBoundaryLoader.class), mock(HumanExposureLoader.class),
                 mock(NplBoundaryRepository.class), mock(HumanExposureRepository.class), mock(SeoPageCacheBuilder.class),
                 mock(StatePageCacheBuilder.class), mock(SeoPageRepository.class), mock(StatePageRepository.class),
-                sitemapService, mock(PlatformTransactionManager.class));
+                sitemapService, mock(FiveYearReviewRefresh.class), mock(PlatformTransactionManager.class));
 
         service.run(null);
 
@@ -188,7 +188,7 @@ class DataBootstrapServiceTest {
                 lock, downloader, mock(NplBoundaryLoader.class), mock(HumanExposureLoader.class),
                 mock(NplBoundaryRepository.class), mock(HumanExposureRepository.class), mock(SeoPageCacheBuilder.class),
                 mock(StatePageCacheBuilder.class), mock(SeoPageRepository.class), mock(StatePageRepository.class),
-                sitemapService, mock(PlatformTransactionManager.class));
+                sitemapService, mock(FiveYearReviewRefresh.class), mock(PlatformTransactionManager.class));
 
         service.refresh(true);
         service.refresh(false);

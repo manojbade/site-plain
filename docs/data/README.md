@@ -27,6 +27,7 @@ Contents:
 | [02](sources/02-epa-human-exposure.md) | Human exposure status and NPL status | EPA SEMS `Human_Exposure_Site_List.json` | JSON | Automatic: checked on every startup and daily at 08:30 UTC, swapped in only when the file changed | `HumanExposureLoader` | `npl_human_exposure` |
 | [03](sources/03-census-geocoder.md) | Address to coordinates | US Census Bureau geocoder | REST API | Live per lookup, nothing loaded | `GeocodingService` | none |
 | [04](sources/04-nominatim-geocoder.md) | Address to coordinates (fallback) | OpenStreetMap Nominatim | REST API | Live per lookup, nothing loaded | `GeocodingService` | none |
+| [plan](../plans/five-year-reviews.md) | EPA five-year review summaries (off until a file is published) | EPA review PDFs, summarized by an offline pipeline, published as a GitHub release asset | JSON | Checked with the daily refresh when `SITEPLAIN_DATA_FIVE_YEAR_REVIEWS_URL` is set; loaded only when the file changed | `FiveYearReviewLoader` | `npl_five_year_review` |
 
 Derived from the two EPA tables, rebuilt on every startup and whenever a source changes: `site_seo_page_cache` (one row per active site) and `state_page_cache` (one row per state with an active site), plus the in-memory `/sitemap.xml`. The `active_npl_sites` view (migration V5) is the one definition of an active site: the exposure feed's `nplstatus`, else the boundary file's `NPL_STATUS_CODE`, equal to `F`.
 
@@ -591,6 +592,8 @@ All `SITEPLAIN_*` variables are in [operations](../operations.md#environment-var
 | `SITEPLAIN_DATA_ACCEPT_ACTIVE_COUNT` | unset | One-change override of the 5% gate ([4.5](#45-accepting-a-large-active-site-change-siteplain_data_accept_active_count)) |
 | `SITEPLAIN_DATA_BOUNDARIES_DOWNLOAD_TIMEOUT` / `SITEPLAIN_DATA_BOUNDARIES_MAX_SIZE` | unset (`300s` / `240MB`) | Whole-download limit and size cap for the boundary file |
 | `SITEPLAIN_DATA_HUMAN_EXPOSURE_DOWNLOAD_TIMEOUT` / `SITEPLAIN_DATA_HUMAN_EXPOSURE_MAX_SIZE` | unset (`60s` / `6MB`) | The same for the feed |
+| `SITEPLAIN_DATA_FIVE_YEAR_REVIEWS_URL` | unset | Turns on the five-year review block and its loading ([plan](../plans/five-year-reviews.md)). Unset hides the block |
+| `SITEPLAIN_DATA_FIVE_YEAR_REVIEWS_DOWNLOAD_TIMEOUT` / `SITEPLAIN_DATA_FIVE_YEAR_REVIEWS_MAX_SIZE` | unset (`120s` / `32MB`) | The same limits for the review file |
 | `SITEPLAIN_DATA_MAX_AGE_DAYS` | unset | Ignored (WARN when set). Only useful during a rollback to the pre-release image ([5.2](#52-app-rollback)) |
 
 ---

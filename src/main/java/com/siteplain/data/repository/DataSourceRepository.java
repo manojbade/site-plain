@@ -17,6 +17,7 @@ public class DataSourceRepository {
 
     public static final String BOUNDARIES = "npl_boundaries";
     public static final String EXPOSURE = "human_exposure";
+    public static final String FIVE_YEAR_REVIEWS = "five_year_reviews";
 
     private final JdbcTemplate jdbcTemplate;
 

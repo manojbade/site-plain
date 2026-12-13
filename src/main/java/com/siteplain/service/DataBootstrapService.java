@@ -69,6 +69,7 @@ public class DataBootstrapService implements ApplicationRunner {
     private final SeoPageRepository seoPageRepository;
     private final StatePageRepository statePageRepository;
     private final SitemapService sitemapService;
+    private final FiveYearReviewRefresh fiveYearReviewRefresh;
     private final TransactionTemplate transactionTemplate;
 
     public DataBootstrapService(DataProperties dataProperties,
@@ -85,6 +86,7 @@ public class DataBootstrapService implements ApplicationRunner {
                                 SeoPageRepository seoPageRepository,
                                 StatePageRepository statePageRepository,
                                 SitemapService sitemapService,
+                                FiveYearReviewRefresh fiveYearReviewRefresh,
                                 PlatformTransactionManager transactionManager) {
         this.dataProperties = dataProperties;
         this.dataRefreshPolicyService = dataRefreshPolicyService;
@@ -100,6 +102,7 @@ public class DataBootstrapService implements ApplicationRunner {
         this.seoPageRepository = seoPageRepository;
         this.statePageRepository = statePageRepository;
         this.sitemapService = sitemapService;
+        this.fiveYearReviewRefresh = fiveYearReviewRefresh;
         this.transactionTemplate = new TransactionTemplate(transactionManager);
     }
 
@@ -130,9 +133,14 @@ public class DataBootstrapService implements ApplicationRunner {
      * aborts startup, since the app has nothing to serve.
      *
      * The whole refresh runs under DataRefreshLock; when another instance holds it this one skips.
+     * The five-year review file, when configured, is loaded last under the same lock, in its own
+     * transaction (FiveYearReviewRefresh never throws).
      */
     public void refresh(boolean startup) throws Exception {
-        boolean ran = dataRefreshLock.runExclusively(() -> refreshLocked(startup));
+        boolean ran = dataRefreshLock.runExclusively(() -> {
+            refreshLocked(startup);
+            fiveYearReviewRefresh.refresh();
+        });
         if (!ran) {
             log.warn("Data refresh skipped: another instance holds the refresh lock (an overlapping deploy or a "
                     + "scheduled refresh); serving the data already live");

@@ -24,6 +24,11 @@ public class DataProperties {
     // count equals this number is accepted even when it moves more than 5%. Any other count is still
     // gated, so a value left set stops mattering once that change is live.
     private Integer acceptActiveCount;
+    // EPA five-year review summaries (docs/plans/five-year-reviews.md). Unset means the feature is
+    // off: nothing is downloaded and site pages show no review block.
+    private String fiveYearReviewsUrl;
+    private Duration fiveYearReviewsDownloadTimeout = Duration.ofSeconds(120);
+    private DataSize fiveYearReviewsMaxSize = DataSize.ofMegabytes(32);
 
     public boolean isBootstrapEnabled() {
         return bootstrapEnabled;
@@ -103,5 +108,34 @@ public class DataProperties {
 
     public void setAcceptActiveCount(Integer acceptActiveCount) {
         this.acceptActiveCount = acceptActiveCount;
+    }
+
+    public String getFiveYearReviewsUrl() {
+        return fiveYearReviewsUrl;
+    }
+
+    public void setFiveYearReviewsUrl(String fiveYearReviewsUrl) {
+        this.fiveYearReviewsUrl = fiveYearReviewsUrl;
+    }
+
+    /** True when SITEPLAIN_DATA_FIVE_YEAR_REVIEWS_URL is set, which turns the feature on. */
+    public boolean isFiveYearReviewsEnabled() {
+        return fiveYearReviewsUrl != null && !fiveYearReviewsUrl.isBlank();
+    }
+
+    public Duration getFiveYearReviewsDownloadTimeout() {
+        return fiveYearReviewsDownloadTimeout;
+    }
+
+    public void setFiveYearReviewsDownloadTimeout(Duration fiveYearReviewsDownloadTimeout) {
+        this.fiveYearReviewsDownloadTimeout = fiveYearReviewsDownloadTimeout;
+    }
+
+    public DataSize getFiveYearReviewsMaxSize() {
+        return fiveYearReviewsMaxSize;
+    }
+
+    public void setFiveYearReviewsMaxSize(DataSize fiveYearReviewsMaxSize) {
+        this.fiveYearReviewsMaxSize = fiveYearReviewsMaxSize;
     }
 }

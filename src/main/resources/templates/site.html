@@ -44,6 +44,35 @@
         <p class="sp-epa-text mb-0"><th:block th:each="line, it : ${site.exposurePathwayLines()}"><br th:unless="${it.first}"/><th:block th:text="${line}">EPA text</th:block></th:block></p>
       </section>
 
+      <section class="tt-report-section" th:if="${viewModel.hasFiveYearReview()}" th:with="review=${viewModel.fiveYearReview}">
+        <div class="tt-report-section-header">
+          <h2 class="tt-report-section-title">EPA's latest five-year review</h2>
+        </div>
+        <p class="mb-3">Every five years, EPA checks whether a site's cleanup still protects people and the environment.</p>
+        <div class="tt-system-facts mb-3">
+          <div class="tt-fact-row">
+            <span class="tt-fact-label">Signed</span>
+            <span class="tt-fact-value" th:text="${viewModel.reviewSignedDate()}">September 20, 2024</span>
+          </div>
+          <div class="tt-fact-row">
+            <span class="tt-fact-label">EPA's finding</span>
+            <span class="tt-fact-value" th:text="${review.protectiveness != null ? review.protectiveness.label() : 'Not stated in this summary'}">Protective</span>
+          </div>
+          <div class="tt-fact-row">
+            <span class="tt-fact-label">Issues</span>
+            <span class="tt-fact-value" th:text="${viewModel.reviewIssuesSummary()}">2 issues listed, none affecting protectiveness now</span>
+          </div>
+          <div class="tt-fact-row" th:if="${review.nextReviewDue != null}">
+            <span class="tt-fact-label" th:text="${viewModel.reviewNextDuePassed()} ? 'Next review was due' : 'Next review due'">Next review due</span>
+            <span class="tt-fact-value" th:text="${viewModel.reviewNextDue()}">September 20, 2029</span>
+          </div>
+        </div>
+        <p class="mb-2" th:if="${review.protectiveness != null}" th:text="${review.protectiveness.explanation()}">EPA found the cleanup protects people and the environment.</p>
+        <p class="small text-muted mb-2" th:if="${viewModel.reviewNextDuePassed()}">EPA may have signed a newer review that this summary does not include yet.</p>
+        <p class="small text-muted mb-2">Site Plain summarized this from EPA's review. The review itself is the official record.</p>
+        <a class="tt-card-link" th:href="${review.reportUrl}" target="_blank" rel="noopener">Read the review on EPA's site</a>
+      </section>
+
       <section class="tt-report-section tt-lookup-band" th:if="${site.hasBoundary}">
         <div class="tt-report-section-header">
           <h2 class="tt-report-section-title">How close is an address?</h2>
