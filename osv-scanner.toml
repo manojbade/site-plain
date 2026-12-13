@@ -1,0 +1,15 @@
+# osv-scanner configuration for the CI dependency scan (.github/workflows/ci.yml, job osv-scan).
+# The scan fails the build on any advisory scored HIGH or above (CVSS 7.0+) that is not listed here.
+#
+# Every entry needs a reason and an ignoreUntil date, so an ignore can never outlive the decision
+# behind it: when the date passes the advisory fails the build again and the decision is revisited.
+
+[[IgnoredVulns]]
+id = "CVE-2026-47884"
+ignoreUntil = 2027-01-31
+reason = "not reachable: the app has no XsltView (Thymeleaf views only, every controller names its view); the open source fix is only in Spring Framework 7.0.9, 6.2.20 is enterprise support only"
+
+[[IgnoredVulns]]
+id = "CVE-2026-47890"
+ignoreUntil = 2027-01-31
+reason = "not reachable: the app has no Server-Sent Events (no SseEmitter, ResponseBodyEmitter or fragment stream rendering); the open source fix is only in Spring Framework 7.0.9, 6.2.20 is enterprise support only"
