@@ -1,0 +1,120 @@
+# CI: build, tests and a dependency scan. This is a status check, not a deploy workflow: deploys are
+# `railway up` from the engineer's laptop, never from CI.
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  # Weekly, so an advisory published against unchanged dependencies fails a run without waiting for
+  # the next push. GitHub runs a schedule on the default branch only.
+  schedule:
+    - cron: "23 9 * * 1"
+
+# Least privilege for the GITHUB_TOKEN: every job only reads the repo.
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    # The cap stops a hung test from burning Actions minutes.
+    timeout-minutes: 30
+    # The integration tests are skipped without TEST_DATASOURCE_URL, so the job gives them a throwaway
+    # PostGIS database, the same image docs/operations.md uses locally. The password is for this
+    # job's container only.
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_PASSWORD: localdev
+          POSTGRES_DB: siteplain_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d siteplain_test"
+          --health-interval 5s --health-timeout 5s --health-retries 20
+    env:
+      TEST_DATASOURCE_URL: jdbc:postgresql://localhost:5432/siteplain_test
+      TEST_DATASOURCE_USERNAME: postgres
+      TEST_DATASOURCE_PASSWORD: localdev
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+      # Unit tests and the integration tests, against the service database above.
+      - run: mvn -B verify
+
+  # Known-vulnerability scan of the resolved runtime dependency tree. Maven resolves the tree (compile,
+  # runtime and provided scopes, no test scope) into a CycloneDX SBOM, so the version properties in
+  # pom.xml are applied and the scanner does not depend on its own pom.xml resolver, which fails the
+  # whole scan when Maven Central rate limits it. Fails on any advisory scored HIGH or above (CVSS 7.0+)
+  # that osv-scanner.toml does not ignore; every ignore there carries a reason and an ignoreUntil date.
+  # Advisories below HIGH are listed, and ones with no CVSS score are raised as warnings.
+  osv-scan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      OSV_SCANNER_VERSION: v2.7.0
+      # sha256 of osv-scanner_linux_amd64 from that release's osv-scanner_SHA256SUMS; bump both lines
+      # together.
+      OSV_SCANNER_SHA256: 160c6253e2922e9e0a6a9771c5c4c40a4b3c6090b34a3cdd5e80c96cc2e4218b
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - name: Resolve the runtime dependency tree into an SBOM
+        run: >-
+          mvn -B -q org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom
+          -DincludeTestScope=false -DoutputFormat=json -DoutputName=bom
+
+      - name: Install osv-scanner (checksum verified)
+        run: |
+          BIN="$RUNNER_TEMP/osv-scanner"
+          curl -sSfL --retry 3 -o "$BIN" \
+            "https://github.com/google/osv-scanner/releases/download/${OSV_SCANNER_VERSION}/osv-scanner_linux_amd64"
+          echo "${OSV_SCANNER_SHA256}  ${BIN}" | sha256sum -c -
+          chmod +x "$BIN"
+          printf 'OSV_SCANNER=%s\n' "$BIN" >> "$GITHUB_ENV"
+
+      - name: Scan the SBOM, fail on HIGH or above
+        run: |
+          OUT="$RUNNER_TEMP/osv.json"
+          RC=0
+          "$OSV_SCANNER" scan source --config osv-scanner.toml --lockfile=target/bom.json \
+            --format json --output-file "$OUT" || RC=$?
+          # 0 = no findings, 1 = findings; anything else is a scanner error.
+          if [ "$RC" -ne 0 ] && [ "$RC" -ne 1 ]; then
+            echo "FAIL: osv-scanner exited $RC"
+            exit 1
+          fi
+          # A scan that read no packages proves nothing, so it is a failure, not a pass.
+          if ! grep -q '"components"' target/bom.json; then
+            echo "FAIL: target/bom.json has no components"
+            exit 1
+          fi
+          jq -r '.results[]?.packages[]? | .package as $p | .groups[]?
+                 | [(.max_severity // ""), ($p.name + " " + $p.version), (.aliases | join(","))]
+                 | @tsv' "$OUT" > "$RUNNER_TEMP/osv.tsv"
+          echo "Findings after osv-scanner.toml ignores (max CVSS, package, ids):"
+          cat "$RUNNER_TEMP/osv.tsv"
+          awk -F'\t' '$1 == "" { print "::warning::osv advisory with no CVSS score: " $2 " " $3 }' \
+            "$RUNNER_TEMP/osv.tsv"
+          HIGH=$(awk -F'\t' '$1 != "" && $1 + 0 >= 7.0' "$RUNNER_TEMP/osv.tsv")
+          if [ -n "$HIGH" ]; then
+            echo "FAIL: advisories at HIGH or above:"
+            echo "$HIGH"
+            exit 1
+          fi
+          echo "PASS: no advisory at HIGH or above"
